@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SoWMe-RV — Validación del Guión</title>
+  <style>
+    /* ─── Reset & base ─── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      font-size: 15px;
+      background: #f4f5f7;
+      color: #2c3e50;
+      min-height: 100vh;
+    }
+
+    /* ─── Page header ─── */
+    .page-header {
+      background: #2c3e50;
+      color: white;
+      padding: 18px 32px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      border-bottom: 3px solid #e74c3c;
+    }
+    .page-header .badge {
+      background: #e74c3c;
+      color: white;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      padding: 3px 8px;
+      border-radius: 3px;
+      text-transform: uppercase;
+    }
+    .page-header h1 {
+      font-size: 18px;
+      font-weight: 600;
+      letter-spacing: 0.3px;
+    }
+    .page-header p {
+      font-size: 13px;
+      opacity: 0.7;
+      margin-left: auto;
+    }
+
+    /* ─── Main two-column layout ─── */
+    .main-layout {
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      min-height: calc(100vh - 61px);
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    /* ─── Left panel (familiograma) ─── */
+    .panel-left {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      background: #ffffff;
+      border-right: 1px solid #dde1e7;
+      display: flex;
+      flex-direction: column;
+      padding: 24px 20px;
+      overflow: hidden;
+    }
+    .panel-left h2 {
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: #7f8c8d;
+      margin-bottom: 18px;
+    }
+
+    /* Familiograma SVG */
+    .genogram-container {
+      background: #fafbfc;
+      border: 1px solid #dde1e7;
+      border-radius: 8px;
+      padding: 16px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    .genogram-container svg {
+      width: 100%;
+      max-width: 310px;
+      height: auto;
+    }
+
+    /* Legend */
+    .legend {
+      margin-top: 20px;
+      padding: 14px;
+      background: #f8f9fb;
+      border-radius: 6px;
+      border: 1px solid #e8eaed;
+    }
+    .legend h3 {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: #7f8c8d;
+      margin-bottom: 10px;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 7px;
+      font-size: 12px;
+      color: #555;
+    }
+    .legend-square {
+      width: 16px; height: 16px;
+      border: 2px solid #2c3e50;
+      background: white;
+      flex-shrink: 0;
+    }
+    .legend-circle {
+      width: 16px; height: 16px;
+      border-radius: 50%;
+      border: 2px solid #2c3e50;
+      background: white;
+      flex-shrink: 0;
+    }
+    .legend-line {
+      width: 28px; height: 0;
+      border-top: 2px solid #2c3e50;
+      flex-shrink: 0;
+      position: relative;
+    }
+    .legend-line::after {
+      content: '';
+      position: absolute;
+      top: 3px;
+      left: 0;
+      width: 100%;
+      border-top: 2px solid #2c3e50;
+    }
+    .legend-descent {
+      width: 2px; height: 16px;
+      background: #2c3e50;
+      flex-shrink: 0;
+      margin: 0 13px;
+    }
+
+    /* Relationship list in sidebar */
+    .relationship-nav {
+      margin-top: 20px;
+      overflow-y: auto;
+      flex: 1;
+    }
+    .relationship-nav h3 {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: #7f8c8d;
+      margin-bottom: 10px;
+    }
+    .rel-nav-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 8px;
+      border-radius: 4px;
+      font-size: 12px;
+      color: #555;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .rel-nav-item:hover { background: #eef1f5; }
+    .rel-nav-item .nav-num {
+      font-size: 10px;
+      font-weight: 700;
+      color: #aaa;
+      width: 18px;
+      text-align: right;
+      flex-shrink: 0;
+    }
+    .rel-nav-item .nav-status {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: #dde1e7;
+      flex-shrink: 0;
+      margin-left: auto;
+    }
+    .rel-nav-item.answered .nav-status { background: #27ae60; }
+
+    /* ─── Right panel (form) ─── */
+    .panel-right {
+      padding: 32px 40px 60px;
+      overflow-y: auto;
+    }
+
+    /* Instructions */
+    .instructions {
+      background: #eaf3fb;
+      border-left: 4px solid #3498db;
+      border-radius: 0 6px 6px 0;
+      padding: 16px 20px;
+      margin-bottom: 28px;
+    }
+    .instructions h2 {
+      font-size: 14px;
+      font-weight: 700;
+      color: #2471a3;
+      margin-bottom: 8px;
+    }
+    .instructions p {
+      font-size: 13px;
+      line-height: 1.6;
+      color: #2c3e50;
+    }
+    .instructions ul {
+      margin: 8px 0 0 16px;
+      font-size: 13px;
+      line-height: 1.8;
+      color: #2c3e50;
+    }
+
+    /* Judge ID section */
+    .judge-section {
+      background: white;
+      border: 1px solid #dde1e7;
+      border-radius: 8px;
+      padding: 20px 24px;
+      margin-bottom: 28px;
+    }
+    .judge-section label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      color: #555;
+      margin-bottom: 8px;
+    }
+    .judge-section input {
+      width: 100%;
+      max-width: 340px;
+      padding: 9px 13px;
+      border: 1px solid #c8cdd4;
+      border-radius: 5px;
+      font-size: 14px;
+      color: #2c3e50;
+      transition: border-color 0.2s;
+    }
+    .judge-section input:focus {
+      outline: none;
+      border-color: #3498db;
+      box-shadow: 0 0 0 3px rgba(52,152,219,0.12);
+    }
+    .judge-section input.error { border-color: #e74c3c; }
+    .judge-section .hint {
+      margin-top: 6px;
+      font-size: 12px;
+      color: #95a5a6;
+    }
+
+    /* ─── Item cards ─── */
+    .item-card {
+      background: white;
+      border: 1px solid #dde1e7;
+      border-radius: 8px;
+      padding: 20px 24px;
+      margin-bottom: 16px;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      scroll-margin-top: 20px;
+    }
+    .item-card:hover { border-color: #b8c4cc; }
+    .item-card.error {
+      border-color: #e74c3c;
+      box-shadow: 0 0 0 3px rgba(231,76,60,0.08);
+    }
+    .item-card.complete { border-left: 3px solid #27ae60; }
+
+    .item-header {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .item-num {
+      font-size: 12px;
+      font-weight: 700;
+      color: #aaa;
+      background: #f4f5f7;
+      border-radius: 12px;
+      padding: 2px 8px;
+      flex-shrink: 0;
+    }
+    .item-pair {
+      font-size: 16px;
+      font-weight: 700;
+      color: #2c3e50;
+    }
+    .item-relation {
+      font-size: 12px;
+      color: #7f8c8d;
+      background: #f0f3f6;
+      padding: 2px 8px;
+      border-radius: 10px;
+    }
+
+    /* Radio groups */
+    .radio-group {
+      margin-bottom: 14px;
+    }
+    .radio-group-label {
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: #7f8c8d;
+      margin-bottom: 8px;
+    }
+    .radio-options {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .radio-option {
+      position: relative;
+    }
+    .radio-option input[type="radio"] {
+      position: absolute;
+      opacity: 0;
+      width: 0; height: 0;
+    }
+    .radio-option label {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 14px;
+      border: 1.5px solid #dde1e7;
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: 500;
+      color: #555;
+      cursor: pointer;
+      transition: all 0.15s;
+      user-select: none;
+    }
+    .radio-option label:hover {
+      border-color: #3498db;
+      color: #2471a3;
+      background: #eaf3fb;
+    }
+    .radio-option input[type="radio"]:checked + label {
+      border-color: #3498db;
+      background: #3498db;
+      color: white;
+    }
+    /* Valencia colors */
+    .radio-option.pos input[type="radio"]:checked + label {
+      border-color: #27ae60;
+      background: #27ae60;
+    }
+    .radio-option.neg input[type="radio"]:checked + label {
+      border-color: #e74c3c;
+      background: #e74c3c;
+    }
+
+    .divider {
+      height: 1px;
+      background: #f0f3f6;
+      margin: 12px 0;
+    }
+
+    .error-msg {
+      font-size: 12px;
+      color: #e74c3c;
+      margin-top: 6px;
+      display: none;
+    }
+    .item-card.error .error-msg { display: block; }
+
+    /* ─── Submit section ─── */
+    .submit-section {
+      margin-top: 32px;
+      text-align: center;
+    }
+    .submit-section .progress-info {
+      font-size: 13px;
+      color: #7f8c8d;
+      margin-bottom: 16px;
+    }
+    .submit-section .progress-info span {
+      font-weight: 700;
+      color: #2c3e50;
+    }
+    .btn-submit {
+      background: #2c3e50;
+      color: white;
+      border: none;
+      padding: 13px 40px;
+      border-radius: 6px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+      letter-spacing: 0.3px;
+    }
+    .btn-submit:hover { background: #1a252f; }
+    .btn-submit:disabled { background: #bdc3c7; cursor: not-allowed; }
+
+    /* Status messages */
+    .status-msg {
+      display: none;
+      margin-top: 20px;
+      padding: 16px 20px;
+      border-radius: 6px;
+      font-size: 14px;
+    }
+    .status-msg.success {
+      background: #d5f5e3;
+      border: 1px solid #27ae60;
+      color: #1e8449;
+      display: block;
+    }
+    .status-msg.error {
+      background: #fadbd8;
+      border: 1px solid #e74c3c;
+      color: #c0392b;
+      display: block;
+    }
+    .status-msg h3 { font-size: 15px; margin-bottom: 6px; }
+    .status-msg p { font-size: 13px; }
+  </style>
+</head>
+<body>
+
+<!-- ─── Page header ─── -->
+<header class="page-header">
+  <span class="badge">SoWMe-RV</span>
+  <h1>Validación del Guión — Relaciones Interpersonales</h1>
+  <p>Fase 1 · Validación de jueces expertos</p>
+</header>
+
+<!-- ─── Main layout ─── -->
+<div class="main-layout">
+
+  <!-- ══════════════════════════════════════════ -->
+  <!-- LEFT PANEL: Familiograma                  -->
+  <!-- ══════════════════════════════════════════ -->
+  <aside class="panel-left">
+    <h2>Familiograma</h2>
+
+    <div class="genogram-container">
+      <svg viewBox="0 0 355 290" xmlns="http://www.w3.org/2000/svg" aria-label="Familiograma de los personajes">
+
+        <!-- ── Styles ── -->
+        <style>
+          .geno-line { stroke: #2c3e50; stroke-width: 2; fill: none; }
+          .geno-shape { fill: white; stroke: #2c3e50; stroke-width: 2; }
+          .geno-name { font-family: system-ui, sans-serif; font-size: 11px; font-weight: 700; fill: #2c3e50; text-anchor: middle; }
+          .geno-role { font-family: system-ui, sans-serif; font-size: 9.5px; fill: #7f8c8d; text-anchor: middle; }
+        </style>
+
+        <!-- ════════════════════════════════
+             GENERATION 1: José + Menchu
+             ════════════════════════════════ -->
+
+        <!-- Marriage line (double) -->
+        <line x1="122" y1="68" x2="218" y2="68" class="geno-line"/>
+        <line x1="122" y1="74" x2="218" y2="74" class="geno-line"/>
+
+        <!-- José (square ♂) — center (101, 71) -->
+        <rect x="81" y="51" width="40" height="40" class="geno-shape"/>
+        <text x="101" y="108" class="geno-name">José</text>
+        <text x="101" y="120" class="geno-role">♂</text>
+
+        <!-- Menchu (circle ♀) — center (239, 71) -->
+        <circle cx="239" cy="71" r="20" class="geno-shape"/>
+        <text x="239" y="108" class="geno-name">Menchu</text>
+        <text x="239" y="120" class="geno-role">♀</text>
+
+        <!-- ════════════════════════════════
+             Children descent structure
+             ════════════════════════════════ -->
+
+        <!-- Vertical from midpoint of marriage (170, 74) down -->
+        <line x1="170" y1="74" x2="170" y2="148" class="geno-line"/>
+        <!-- Horizontal to children -->
+        <line x1="95" y1="148" x2="245" y2="148" class="geno-line"/>
+        <!-- Drop to Clara -->
+        <line x1="95" y1="148" x2="95" y2="185" class="geno-line"/>
+        <!-- Drop to Borja -->
+        <line x1="245" y1="148" x2="245" y2="185" class="geno-line"/>
+
+        <!-- ════════════════════════════════
+             GENERATION 2: Left — Clara + Tomás
+             ════════════════════════════════ -->
+
+        <!-- Marriage line (double) -->
+        <line x1="116" y1="205" x2="155" y2="205" class="geno-line"/>
+        <line x1="116" y1="211" x2="155" y2="211" class="geno-line"/>
+
+        <!-- Clara (circle ♀) — center (95, 208) -->
+        <circle cx="95" cy="208" r="20" class="geno-shape"/>
+        <text x="95" y="245" class="geno-name">Clara</text>
+        <text x="95" y="257" class="geno-role">♀ hija</text>
+
+        <!-- Tomás (square ♂) — center (176, 208) -->
+        <rect x="156" y="188" width="40" height="40" class="geno-shape"/>
+        <text x="176" y="245" class="geno-name">Tomás</text>
+        <text x="176" y="257" class="geno-role">♂ yerno</text>
+
+        <!-- ════════════════════════════════
+             GENERATION 2: Right — Borja + Mati
+             ════════════════════════════════ -->
+
+        <!-- Marriage line (double) Borja–Mati -->
+        <line x1="265" y1="205" x2="305" y2="205" class="geno-line"/>
+        <line x1="265" y1="211" x2="305" y2="211" class="geno-line"/>
+
+        <!-- Borja (square ♂) — center (245, 208) -->
+        <rect x="225" y="188" width="40" height="40" class="geno-shape"/>
+        <text x="245" y="245" class="geno-name">Borja</text>
+        <text x="245" y="257" class="geno-role">♂ hijo</text>
+
+        <!-- Mati (circle ♀) — center (325, 208) -->
+        <circle cx="325" cy="208" r="20" class="geno-shape"/>
+        <text x="325" y="245" class="geno-name">Mati</text>
+        <text x="325" y="257" class="geno-role">♀ nuera</text>
+
+        <!-- ════════════════════════════════
+             Generation labels
+             ════════════════════════════════ -->
+        <text x="10" y="75" style="font-family:system-ui;font-size:9px;fill:#bdc3c7;font-weight:600;">G1</text>
+        <text x="10" y="212" style="font-family:system-ui;font-size:9px;fill:#bdc3c7;font-weight:600;">G2</text>
+
+      </svg>
+    </div><!-- /genogram-container -->
+
+    <!-- Legend -->
+    <div class="legend">
+      <h3>Convenciones</h3>
+      <div class="legend-item">
+        <div class="legend-square"></div>
+        Hombre
+      </div>
+      <div class="legend-item">
+        <div class="legend-circle"></div>
+        Mujer
+      </div>
+      <div class="legend-item">
+        <div class="legend-line"></div>
+        Pareja/matrimonio
+      </div>
+      <div class="legend-item">
+        <div class="legend-descent"></div>
+        Descendencia
+      </div>
+    </div>
+
+    <!-- Quick nav -->
+    <div class="relationship-nav">
+      <h3>Progreso (15 relaciones)</h3>
+      <div id="nav-list"></div>
+    </div>
+
+  </aside><!-- /panel-left -->
+
+
+  <!-- ══════════════════════════════════════════ -->
+  <!-- RIGHT PANEL: Form                         -->
+  <!-- ══════════════════════════════════════════ -->
+  <main class="panel-right">
+
+    <!-- Instructions -->
+    <div class="instructions">
+      <h2>Instrucciones para el juez</h2>
+      <p>Ha leído el guión de la escena familiar. Para cada una de las <strong>15 relaciones</strong> entre personajes, indique:</p>
+      <ul>
+        <li><strong>Valencia:</strong> si la relación que percibe es principalmente <em>positiva</em> o <em>negativa</em>.</li>
+        <li><strong>Confianza:</strong> cuánto confía en su juicio (puede consultar el guión en cualquier momento).</li>
+      </ul>
+    </div>
+
+    <!-- Judge ID -->
+    <div class="judge-section">
+      <label for="judge-id">Código o nombre del juez <span style="color:#e74c3c">*</span></label>
+      <input type="text" id="judge-id" placeholder="Ej. Juez_01 o sus iniciales" autocomplete="off">
+      <p class="hint">Este campo es obligatorio. No se mostrará públicamente.</p>
+    </div>
+
+    <!-- ─── 15 Item cards ─── -->
+    <div id="items-container"></div>
+
+    <!-- Submit -->
+    <div class="submit-section">
+      <p class="progress-info">Completados: <span id="progress-count">0</span> / 15</p>
+      <button class="btn-submit" id="btn-submit" onclick="handleSubmit()">
+        Enviar respuestas
+      </button>
+      <div class="status-msg" id="status-msg"></div>
+    </div>
+
+  </main><!-- /panel-right -->
+
+</div><!-- /main-layout -->
+
+
+<script>
+// ═══════════════════════════════════════════════════════════
+// CONFIGURATION — Replace with your Apps Script Web App URL
+// ═══════════════════════════════════════════════════════════
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbydqT-R5YdVdz3tpO82c12J3to5yeTeDq8k-JpXDsKAytB1bMI8VR7U7MdSk1EqqfGg/exec';
+
+// ═══════════════════════════════════════════════════════════
+// DATA — 15 relationship pairs
+// ═══════════════════════════════════════════════════════════
+const PAIRS = [
+  { id: 1,  p1: 'José',   p2: 'Menchu', rel: 'Pareja / esposos' },
+  { id: 2,  p1: 'José',   p2: 'Clara',  rel: 'Padre — hija' },
+  { id: 3,  p1: 'José',   p2: 'Borja',  rel: 'Padre — hijo' },
+  { id: 4,  p1: 'José',   p2: 'Tomás',  rel: 'Suegro — yerno' },
+  { id: 5,  p1: 'José',   p2: 'Mati',   rel: 'Suegro — nuera' },
+  { id: 6,  p1: 'Menchu', p2: 'Clara',  rel: 'Madre — hija' },
+  { id: 7,  p1: 'Menchu', p2: 'Borja',  rel: 'Madre — hijo' },
+  { id: 8,  p1: 'Menchu', p2: 'Tomás',  rel: 'Suegra — yerno' },
+  { id: 9,  p1: 'Menchu', p2: 'Mati',   rel: 'Suegra — nuera' },
+  { id: 10, p1: 'Clara',  p2: 'Borja',  rel: 'Hermanos' },
+  { id: 11, p1: 'Clara',  p2: 'Tomás',  rel: 'Pareja / esposos' },
+  { id: 12, p1: 'Clara',  p2: 'Mati',   rel: 'Cuñadas' },
+  { id: 13, p1: 'Borja',  p2: 'Tomás',  rel: 'Cuñados' },
+  { id: 14, p1: 'Borja',  p2: 'Mati',   rel: 'Pareja / esposos' },
+  { id: 15, p1: 'Tomás',  p2: 'Mati',   rel: 'Cuñados (por Clara y Borja)' },
+];
+
+const CONFIDENCE_LEVELS = [
+  { value: 'nada',      label: 'Nada seguro' },
+  { value: 'poco',      label: 'Poco seguro' },
+  { value: 'bastante',  label: 'Bastante seguro' },
+  { value: 'muy',       label: 'Muy seguro' },
+];
+
+// ═══════════════════════════════════════════════════════════
+// RENDER
+// ═══════════════════════════════════════════════════════════
+function renderItems() {
+  const container = document.getElementById('items-container');
+  const navList = document.getElementById('nav-list');
+
+  PAIRS.forEach(pair => {
+    // ── Item card ──
+    const card = document.createElement('div');
+    card.className = 'item-card';
+    card.id = `item-${pair.id}`;
+
+    card.innerHTML = `
+      <div class="item-header">
+        <span class="item-num">${pair.id}</span>
+        <span class="item-pair">${pair.p1} — ${pair.p2}</span>
+        <span class="item-relation">${pair.rel}</span>
+      </div>
+
+      <div class="radio-group">
+        <div class="radio-group-label">Valencia de la relación</div>
+        <div class="radio-options">
+          <div class="radio-option pos">
+            <input type="radio" name="valencia_${pair.id}" id="pos_${pair.id}" value="positiva">
+            <label for="pos_${pair.id}">Positiva</label>
+          </div>
+          <div class="radio-option neg">
+            <input type="radio" name="valencia_${pair.id}" id="neg_${pair.id}" value="negativa">
+            <label for="neg_${pair.id}">Negativa</label>
+          </div>
+        </div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="radio-group">
+        <div class="radio-group-label">Nivel de confianza</div>
+        <div class="radio-options">
+          ${CONFIDENCE_LEVELS.map(c => `
+            <div class="radio-option">
+              <input type="radio" name="confianza_${pair.id}" id="conf_${c.value}_${pair.id}" value="${c.value}">
+              <label for="conf_${c.value}_${pair.id}">${c.label}</label>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+
+      <p class="error-msg">⚠ Por favor, responda a la valencia y al nivel de confianza.</p>
+    `;
+
+    // Listen for changes
+    card.querySelectorAll('input[type="radio"]').forEach(input => {
+      input.addEventListener('change', () => {
+        card.classList.remove('error');
+        saveProgress();
+        updateProgress();
+        updateNavItem(pair.id);
+      });
+    });
+
+    container.appendChild(card);
+
+    // ── Nav item ──
+    const navItem = document.createElement('div');
+    navItem.className = 'rel-nav-item';
+    navItem.id = `nav-${pair.id}`;
+    navItem.innerHTML = `
+      <span class="nav-num">${pair.id}</span>
+      <span>${pair.p1} — ${pair.p2}</span>
+      <span class="nav-status"></span>
+    `;
+    navItem.addEventListener('click', () => {
+      document.getElementById(`item-${pair.id}`).scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    navList.appendChild(navItem);
+  });
+}
+
+// ═══════════════════════════════════════════════════════════
+// STATE & PROGRESS
+// ═══════════════════════════════════════════════════════════
+function getItemState(id) {
+  const valencia  = document.querySelector(`input[name="valencia_${id}"]:checked`);
+  const confianza = document.querySelector(`input[name="confianza_${id}"]:checked`);
+  return {
+    complete:  !!valencia && !!confianza,
+    valencia:  valencia  ? valencia.value  : null,
+    confianza: confianza ? confianza.value : null,
+  };
+}
+
+function updateProgress() {
+  let count = 0;
+  PAIRS.forEach(p => { if (getItemState(p.id).complete) count++; });
+  document.getElementById('progress-count').textContent = count;
+}
+
+function updateNavItem(id) {
+  const nav = document.getElementById(`nav-${id}`);
+  const card = document.getElementById(`item-${id}`);
+  const state = getItemState(id);
+  nav.classList.toggle('answered', state.complete);
+  card.classList.toggle('complete', state.complete);
+}
+
+// ═══════════════════════════════════════════════════════════
+// LOCALSTORAGE — autosave
+// ═══════════════════════════════════════════════════════════
+function saveProgress() {
+  const data = {};
+  PAIRS.forEach(p => { data[p.id] = getItemState(p.id); });
+  data.judgeId = document.getElementById('judge-id').value;
+  localStorage.setItem('sowme_rv_progress', JSON.stringify(data));
+}
+
+function loadProgress() {
+  const raw = localStorage.getItem('sowme_rv_progress');
+  if (!raw) return;
+  try {
+    const data = JSON.parse(raw);
+    if (data.judgeId) document.getElementById('judge-id').value = data.judgeId;
+    PAIRS.forEach(p => {
+      const s = data[p.id];
+      if (!s) return;
+      if (s.valencia) {
+        const el = document.querySelector(`input[name="valencia_${p.id}"][value="${s.valencia}"]`);
+        if (el) el.checked = true;
+      }
+      if (s.confianza) {
+        const el = document.querySelector(`input[name="confianza_${p.id}"][value="${s.confianza}"]`);
+        if (el) el.checked = true;
+      }
+      updateNavItem(p.id);
+    });
+    updateProgress();
+  } catch(e) { /* ignore corrupt data */ }
+}
+
+document.getElementById('judge-id').addEventListener('input', saveProgress);
+
+// ═══════════════════════════════════════════════════════════
+// VALIDATION
+// ═══════════════════════════════════════════════════════════
+function validate() {
+  let valid = true;
+
+  // Judge ID
+  const judgeId = document.getElementById('judge-id').value.trim();
+  const judgeInput = document.getElementById('judge-id');
+  if (!judgeId) {
+    judgeInput.classList.add('error');
+    judgeInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    valid = false;
+  } else {
+    judgeInput.classList.remove('error');
+  }
+
+  // Items
+  let firstError = null;
+  PAIRS.forEach(p => {
+    const state = getItemState(p.id);
+    const card = document.getElementById(`item-${p.id}`);
+    if (!state.complete) {
+      card.classList.add('error');
+      if (!firstError) firstError = card;
+      valid = false;
+    } else {
+      card.classList.remove('error');
+    }
+  });
+
+  if (firstError && valid === false && document.getElementById('judge-id').value.trim()) {
+    firstError.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  return valid;
+}
+
+// ═══════════════════════════════════════════════════════════
+// SUBMIT
+// ═══════════════════════════════════════════════════════════
+function handleSubmit() {
+  if (!validate()) return;
+
+  const btn = document.getElementById('btn-submit');
+  const statusEl = document.getElementById('status-msg');
+
+  btn.disabled = true;
+  btn.textContent = 'Enviando…';
+  statusEl.className = 'status-msg';
+  statusEl.innerHTML = '';
+
+  // Build payload
+  const payload = {
+    timestamp: new Date().toISOString(),
+    id_juez: document.getElementById('judge-id').value.trim(),
+  };
+
+  PAIRS.forEach(p => {
+    const state = getItemState(p.id);
+    payload[`rel_${p.id}_valencia`]  = state.valencia;
+    payload[`rel_${p.id}_confianza`] = state.confianza;
+    payload[`rel_${p.id}_par`] = `${p.p1}-${p.p2}`;
+  });
+
+  if (APPS_SCRIPT_URL === 'YOUR_APPS_SCRIPT_URL_HERE') {
+    // Demo mode: show data in console
+    console.log('DEMO MODE — datos que se enviarían:', payload);
+    showSuccess();
+    return;
+  }
+
+  fetch(APPS_SCRIPT_URL, {
+    method: 'POST',
+    mode: 'no-cors',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+  .then(() => {
+    // no-cors: response is opaque, we assume success
+    localStorage.removeItem('sowme_rv_progress');
+    showSuccess();
+  })
+  .catch(err => {
+    btn.disabled = false;
+    btn.textContent = 'Enviar respuestas';
+    statusEl.className = 'status-msg error';
+    statusEl.innerHTML = `
+      <h3>Error al enviar</h3>
+      <p>No se pudo conectar con el servidor. Compruebe su conexión a internet e inténtelo de nuevo. Si el error persiste, copie sus respuestas y contacte al equipo investigador.<br><small style="opacity:0.7">${err.message}</small></p>
+    `;
+  });
+}
+
+function showSuccess() {
+  const btn = document.getElementById('btn-submit');
+  const statusEl = document.getElementById('status-msg');
+  btn.textContent = '✓ Enviado';
+  btn.style.background = '#27ae60';
+  statusEl.className = 'status-msg success';
+  statusEl.innerHTML = `
+    <h3>✓ Respuestas enviadas correctamente</h3>
+    <p>Gracias por su colaboración. Sus respuestas han sido registradas. Puede cerrar esta página.</p>
+  `;
+  statusEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+// ═══════════════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════════════
+renderItems();
+loadProgress();
+</script>
+
+</body>
+</html>
